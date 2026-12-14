@@ -257,7 +257,11 @@ end
 ---Decode a message from its MAVLink wire frame, as returned by ArduPilot's mavlink:receive_message().
 ---This is the byte stream format of MAVLink 1 and 2, including the MAVLink 2.1 32 bit system ID and
 ---target system headers and the signature block, it does not depend on the layout of a C structure.
----The CRC is checked over the frame as received. A signature is passed through, not verified.
+---The CRC is checked over the frame as received, a message module without a crc_extra is rejected. A signature is passed
+---through, not verified.
+---A payload field with the same name as a header field (seq, payload_length) replaces the header value in the result.
+---A message module named in msg_map which is not installed raises an error from require().
+---On a Lua with 32 bit integers a uint64 field raises an error, and a system ID of 0xFFFFFFFF reads as -1.
 ---@param frame string -- one complete MAVLink frame
 ---@param msg_map table -- table containing message names with keys of the message ID
 ---@return table|nil -- a table representing the contents of the message, or nil if the frame is invalid or the message unknown
@@ -312,14 +316,15 @@ function mavlink_msgs.decode_frame(frame, msg_map)
   local payload_end = header_len + result.payload_length
   result.checksum = string.unpack("<I2", frame, payload_end + 1)
 
-  -- If we have a crc extra for this message then check it
-  if message_map.crc_extra then
-    -- the CRC covers everything after the magic byte up to the checksum, and the crc extra
-    local crc_buffer = string.sub(frame, 2, payload_end) .. string.char(message_map.crc_extra)
-    if mavlink_msgs.generateCRC(crc_buffer) ~= result.checksum then
-      -- crc failed
-      return nil
-    end
+  -- a frame can't be checked without the crc extra for its message
+  if not message_map.crc_extra then
+    return nil
+  end
+  -- the CRC covers everything after the magic byte up to the checksum, and the crc extra
+  local crc_buffer = string.sub(frame, 2, payload_end) .. string.char(message_map.crc_extra)
+  if mavlink_msgs.generateCRC(crc_buffer) ~= result.checksum then
+    -- crc failed
+    return nil
   end
 
   -- MAVLink 2 drops trailing zero bytes from the payload, put them back
