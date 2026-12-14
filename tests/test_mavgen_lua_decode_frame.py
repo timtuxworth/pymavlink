@@ -42,6 +42,12 @@ local function check_command(frame, source, target, signed)
   assert(mav.decode_frame(frame .. '\\0', msg_map) == nil)
   assert(mav.decode_frame(frame, {}) == nil)
   assert(mav.decode_frame('', msg_map) == nil)
+  -- a message module without a crc extra cannot be checked
+  local message_map = require('mavlink_msg_COMMAND_LONG')
+  local crc_extra = message_map.crc_extra
+  message_map.crc_extra = nil
+  assert(mav.decode_frame(frame, msg_map) == nil)
+  message_map.crc_extra = crc_extra
 end
 """ + '\n'.join(cases) + """
 print('decode_frame ok')

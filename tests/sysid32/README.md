@@ -178,7 +178,17 @@ the layouts indistinguishable by size and must specify it.
 instead of a C structure, so it does not depend on either layout and needs no layout
 argument. It handles the 32 bit system and target headers and the signature block
 (passed through, not verified), checks the CRC over the frame as received, and restores
-trailing zero bytes dropped by MAVLink 2.
+trailing zero bytes dropped by MAVLink 2. A message module without a `crc_extra` is
+rejected (nil), since its frame cannot be checked.
+
+Notes on the result:
+
+- A payload field with the same name as a header field (`seq` in PING, MISSION_CURRENT
+  and MISSION_ITEM_INT, `payload_length` in TUNNEL) replaces the header value, as in `decode()`.
+- A message module named in `msg_map` that is not installed raises an error from
+  `require()`, it does not return nil.
+- On a Lua with 32 bit integers (ArduPilot) a uint64 field such as
+  SYSTEM_TIME.time_unix_usec raises an error, and a system ID of 0xFFFFFFFF reads as -1.
 
 ## C ABI compatibility
 
