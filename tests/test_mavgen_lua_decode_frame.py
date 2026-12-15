@@ -20,9 +20,12 @@ def test_lua_decode_frame(tmp_path):
         cases.append('check_command(%s, %u, %s, %s)' % (lua_string(packet), source,
                                                        'nil' if target is None else target,
                                                        'true' if incompat & 1 else 'false'))
-    lua_run("package.path = %r .. '/?.lua;' .. package.path\n" % str(modules) + """
+    bad_flag = frame(0x80, struct.pack('<7fHBBB', 1, 2, 3, 4, 5, 6, 7, 300, 7, 250, 1), msgid=76, extra=152)
+    script = ("package.path = %r .. '/?.lua;' .. package.path\n" % str(modules) + """
 local mav = require('mavlink_msgs')
 local msg_map = {[76] = 'COMMAND_LONG'}
+-- an unsupported incompat flag with a valid CRC is rejected by the flag check alone
+assert(mav.decode_frame(BAD_FLAG_FRAME, msg_map) == nil)
 
 local function check_command(frame, source, target, signed)
   local msg = assert(mav.decode_frame(frame, msg_map))
@@ -35,7 +38,6 @@ local function check_command(frame, source, target, signed)
   assert(msg.signature == nil or #msg.signature == 13)
   -- bad flags, a bad checksum, a bad payload, bad lengths and an unknown message are rejected
   local function flip(i, x) return frame:sub(1, i - 1) .. string.char(frame:byte(i) ~ x) .. frame:sub(i + 1) end
-  assert(mav.decode_frame(flip(3, 0x80), msg_map) == nil)
   assert(mav.decode_frame(flip(#frame - (signed and 13 or 0), 1), msg_map) == nil)
   assert(mav.decode_frame(flip(#frame - (signed and 13 or 0) - 2, 1), msg_map) == nil)
   assert(mav.decode_frame(frame:sub(1, -2), msg_map) == nil)
@@ -51,7 +53,8 @@ local function check_command(frame, source, target, signed)
 end
 """ + '\n'.join(cases) + """
 print('decode_frame ok')
-""")
+""").replace('BAD_FLAG_FRAME', lua_string(bad_flag))
+    lua_run(script)
 
 
 def test_lua_decode_frame_truncated_and_v1(tmp_path):
