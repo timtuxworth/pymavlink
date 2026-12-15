@@ -263,8 +263,8 @@ end
 ---A message module named in msg_map which is not installed raises an error from require().
 ---A 32 bit target system from the header is returned as target_sysid, the payload target_system keeps the byte on the
 ---wire (255 for a target above 255), so route on target_sysid when it is present.
----On a Lua with 32 bit integers a uint64 value above 2^32-1 raises an error and values from 2^31 read as negative,
----and a system ID of 0xFFFFFFFF reads as -1.
+---On a Lua with 32 bit integers a uint64 value above 2^32-1 or an int64 outside the int32 range raises an error, uint64
+---values from 2^31 read as negative, a system ID of 0xFFFFFFFF reads as -1, and doubles round to float precision.
 ---@param frame string -- one complete MAVLink frame
 ---@param msg_map table -- table containing message names with keys of the message ID
 ---@return table|nil -- a table representing the contents of the message, or nil if the frame is invalid or the message unknown

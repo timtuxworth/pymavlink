@@ -191,8 +191,9 @@ Notes on the result:
   `target_system` keeps the byte on the wire (255 for a target above 255), so route on
   `target_sysid` when it is present.
 - On a Lua with 32 bit integers (ArduPilot) a uint64 value above 2^32-1, such as
-  SYSTEM_TIME.time_unix_usec, raises an error and values from 2^31 read as negative.
-  A system ID of 0xFFFFFFFF reads as -1.
+  SYSTEM_TIME.time_unix_usec, or an int64 outside the int32 range raises an error, and
+  uint64 values from 2^31 read as negative. A system ID of 0xFFFFFFFF reads as -1, and
+  doubles round to float precision.
 
 ## C ABI compatibility
 
