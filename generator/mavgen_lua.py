@@ -261,7 +261,10 @@ end
 ---through, not verified.
 ---A payload field with the same name as a header field (seq, payload_length) replaces the header value in the result.
 ---A message module named in msg_map which is not installed raises an error from require().
----On a Lua with 32 bit integers a uint64 field raises an error, and a system ID of 0xFFFFFFFF reads as -1.
+---A 32 bit target system from the header is returned as target_sysid, the payload target_system keeps the byte on the
+---wire (255 for a target above 255), so route on target_sysid when it is present.
+---On a Lua with 32 bit integers a uint64 value above 2^32-1 raises an error and values from 2^31 read as negative,
+---and a system ID of 0xFFFFFFFF reads as -1.
 ---@param frame string -- one complete MAVLink frame
 ---@param msg_map table -- table containing message names with keys of the message ID
 ---@return table|nil -- a table representing the contents of the message, or nil if the frame is invalid or the message unknown
@@ -275,6 +278,7 @@ function mavlink_msgs.decode_frame(frame, msg_map)
     result.protocol_version = 1
     header_len = 6
     result.payload_length, result.seq, result.sysid, result.compid, result.msgid = string.unpack("<BBBBB", frame, 2)
+    if #frame ~= header_len + result.payload_length + 2 then return nil end
   elseif magic == 0xFD then
     if #frame < 12 then return nil end
     result.protocol_version = 2
@@ -303,7 +307,6 @@ function mavlink_msgs.decode_frame(frame, msg_map)
   else
     return nil
   end
-  if #frame ~= header_len + result.payload_length + 2 + sig_len then return nil end
 
   local name = msg_map[result.msgid]
   if not name then return nil end
