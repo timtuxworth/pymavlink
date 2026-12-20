@@ -3,7 +3,8 @@
 Run from the pymavlink checkout with its parent on `PYTHONPATH`:
 
 ```sh
-PYTHONPATH=.. python3 -m pytest -q tests/test_sysid32.py tests/test_sysid32_generators.py
+PYTHONPATH=.. python3 -m pytest -q tests/test_sysid32.py tests/test_sysid32_generators.py \
+  tests/test_mavgen_lua_decode_frame.py
 ```
 
 The Python tests generate independent wire fixtures, including valid inner MAVLink
