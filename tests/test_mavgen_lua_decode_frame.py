@@ -40,6 +40,8 @@ local function check_command(frame, source, target, signed, payload_target)
   assert(msg.compid == 11 and msg.msgid == 76 and msg.protocol_version == 2)
   assert((msg.signature ~= nil) == signed)
   assert(msg.signature == nil or msg.signature == frame:sub(-13))
+  assert(msg.incompat_flags == frame:byte(3))
+  assert(msg.checksum == string.unpack('<I2', frame, signed and -15 or -2))
   -- bad flags, a bad checksum, a bad payload, bad lengths and an unknown message are rejected
   local function flip(i, x) return frame:sub(1, i - 1) .. string.char(frame:byte(i) ~ x) .. frame:sub(i + 1) end
   assert(mav.decode_frame(flip(#frame - (signed and 13 or 0), 1), msg_map) == nil)
