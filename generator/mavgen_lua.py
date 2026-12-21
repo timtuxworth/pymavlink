@@ -259,10 +259,12 @@ end
 ---target system headers and the signature block, it does not depend on the layout of a C structure.
 ---The CRC is checked over the frame as received, a message module without a crc_extra is rejected. A signature is passed
 ---through, not verified.
----A payload field with the same name as a header field (seq, payload_length) replaces the header value in the result.
+---The frame header fields (protocol_version, payload_length, incompat_flags, compat_flags, seq, sysid, compid, msgid,
+---target_sysid, signature and checksum) are returned in the header sub table, so a payload field of the same name, such as
+---seq in MISSION_CURRENT, does not replace one.
 ---A message module named in msg_map which is not installed raises an error from require().
----A 32 bit target system from the header is returned as target_sysid, the payload target_system keeps the byte on the
----wire (255 for a target above 255), so route on target_sysid when it is present.
+---A 32 bit target system from the header is returned as header.target_sysid, the payload target_system keeps the byte on the
+---wire (255 for a target above 255), so route on header.target_sysid when it is present.
 ---On a Lua with 32 bit integers a uint64 value above 2^32-1 or an int64 outside the int32 range raises an error, uint64
 ---values from 2^31 read as negative, a system ID of 0xFFFFFFFF reads as -1, and doubles round to float precision.
 ---@param frame string -- one complete MAVLink frame
@@ -270,45 +272,45 @@ end
 ---@return table|nil -- a table representing the contents of the message, or nil if the frame is invalid or the message unknown
 function mavlink_msgs.decode_frame(frame, msg_map)
   local magic = string.byte(frame, 1)
-  local result = {{}}
+  local header = {{}}
   local header_len
   local sig_len = 0
   if magic == 0xFE then
     if #frame < 8 then return nil end
-    result.protocol_version = 1
+    header.protocol_version = 1
     header_len = 6
-    result.payload_length, result.seq, result.sysid, result.compid, result.msgid = string.unpack("<BBBBB", frame, 2)
-    if #frame ~= header_len + result.payload_length + 2 then return nil end
+    header.payload_length, header.seq, header.sysid, header.compid, header.msgid = string.unpack("<BBBBB", frame, 2)
+    if #frame ~= header_len + header.payload_length + 2 then return nil end
   elseif magic == 0xFD then
     if #frame < 12 then return nil end
-    result.protocol_version = 2
-    result.payload_length, result.incompat_flags, result.compat_flags, result.seq = string.unpack("<BBBB", frame, 2)
-    local flags = result.incompat_flags
+    header.protocol_version = 2
+    header.payload_length, header.incompat_flags, header.compat_flags, header.seq = string.unpack("<BBBB", frame, 2)
+    local flags = header.incompat_flags
     if (flags & 0xF8) ~= 0 then return nil end
     -- the system ID is 1 byte unless MAVLINK_IFLAG_SYSID32 is set, with MAVLINK_IFLAG_TARGET32 a 4 byte target follows
     header_len = 10
     if (flags & 0x02) ~= 0 then header_len = header_len + 3 end
     if (flags & 0x04) ~= 0 then header_len = header_len + 4 end
     if (flags & 0x01) ~= 0 then sig_len = 13 end
-    if #frame ~= header_len + result.payload_length + 2 + sig_len then return nil end
+    if #frame ~= header_len + header.payload_length + 2 + sig_len then return nil end
     local pos = 6
     if (flags & 0x02) ~= 0 then
-      result.sysid, pos = string.unpack("<I4", frame, pos)
+      header.sysid, pos = string.unpack("<I4", frame, pos)
     else
-      result.sysid, pos = string.unpack("<B", frame, pos)
+      header.sysid, pos = string.unpack("<B", frame, pos)
     end
-    result.compid, result.msgid, pos = string.unpack("<BI3", frame, pos)
+    header.compid, header.msgid, pos = string.unpack("<BI3", frame, pos)
     if (flags & 0x04) ~= 0 then
-      result.target_sysid = string.unpack("<I4", frame, pos)
+      header.target_sysid = string.unpack("<I4", frame, pos)
     end
     if sig_len ~= 0 then
-      result.signature = string.sub(frame, -sig_len)
+      header.signature = string.sub(frame, -sig_len)
     end
   else
     return nil
   end
 
-  local name = msg_map[result.msgid]
+  local name = msg_map[header.msgid]
   if not name then return nil end
   local message_map = require("{module_root_rel}mavlink_msg_" .. name)
   if not message_map then
@@ -316,8 +318,8 @@ function mavlink_msgs.decode_frame(frame, msg_map)
     return nil
   end
 
-  local payload_end = header_len + result.payload_length
-  result.checksum = string.unpack("<I2", frame, payload_end + 1)
+  local payload_end = header_len + header.payload_length
+  header.checksum = string.unpack("<I2", frame, payload_end + 1)
 
   -- a frame can't be checked without the crc extra for its message
   if not message_map.crc_extra then
@@ -325,13 +327,14 @@ function mavlink_msgs.decode_frame(frame, msg_map)
   end
   -- the CRC covers everything after the magic byte up to the checksum, and the crc extra
   local crc_buffer = string.sub(frame, 2, payload_end) .. string.char(message_map.crc_extra)
-  if mavlink_msgs.generateCRC(crc_buffer) ~= result.checksum then
+  if mavlink_msgs.generateCRC(crc_buffer) ~= header.checksum then
     -- crc failed
     return nil
   end
 
   -- MAVLink 2 drops trailing zero bytes from the payload, put them back
   local payload = string.sub(frame, header_len + 1, payload_end)
+  local result = {{header = header}}
   unpack_fields(message_map, payload .. string.rep("\\0", 255 - #payload), 1, result)
 
   return result

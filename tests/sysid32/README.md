@@ -184,13 +184,17 @@ rejected (nil), since its frame cannot be checked.
 
 Notes on the result:
 
-- A payload field with the same name as a header field (`seq` in PING, MISSION_CURRENT
-  and MISSION_ITEM_INT, `payload_length` in TUNNEL) replaces the header value, as in `decode()`.
+- The frame header fields (`protocol_version`, `payload_length`, `incompat_flags`,
+  `compat_flags`, `seq`, `sysid`, `compid`, `msgid`, `target_sysid`, `signature` and
+  `checksum`) are in the `header` sub table, so a payload field with the same name
+  (`seq` in PING, MISSION_CURRENT and MISSION_ITEM_INT, `payload_length` in TUNNEL) does
+  not replace one. `decode()` returns the header fields at the top level and does replace
+  them.
 - A message module named in `msg_map` that is not installed raises an error from
   `require()`, it does not return nil.
-- A 32 bit target system from the header is returned as `target_sysid`. The payload
+- A 32 bit target system from the header is returned as `header.target_sysid`. The payload
   `target_system` keeps the byte on the wire (255 for a target above 255), so route on
-  `target_sysid` when it is present.
+  `header.target_sysid` when it is present.
 - On a Lua with 32 bit integers (ArduPilot) a uint64 value above 2^32-1, such as
   SYSTEM_TIME.time_unix_usec, or an int64 outside the int32 range raises an error, and
   uint64 values from 2^31 read as negative. A system ID of 0xFFFFFFFF reads as -1, and

@@ -33,15 +33,15 @@ assert(mav.decode_frame(BAD_FLAG_FRAME, msg_map) == nil)
 local function check_command(frame, source, target, signed, payload_target)
   local msg = assert(mav.decode_frame(frame, msg_map))
   -- Lua 5.3/5.4 integers are 64 bit here, ArduPilot's are 32 bit
-  assert(msg.sysid == source and msg.command == 300 and msg.confirmation == 1)
-  assert(msg.target_sysid == target)
+  assert(msg.header.sysid == source and msg.command == 300 and msg.confirmation == 1)
+  assert(msg.header.target_sysid == target)
   assert(msg.target_system == payload_target)
   assert(msg.target_component == 250)
-  assert(msg.compid == 11 and msg.msgid == 76 and msg.protocol_version == 2)
-  assert((msg.signature ~= nil) == signed)
-  assert(msg.signature == nil or msg.signature == frame:sub(-13))
-  assert(msg.incompat_flags == frame:byte(3))
-  assert(msg.checksum == string.unpack('<I2', frame, signed and -15 or -2))
+  assert(msg.header.compid == 11 and msg.header.msgid == 76 and msg.header.protocol_version == 2)
+  assert((msg.header.signature ~= nil) == signed)
+  assert(msg.header.signature == nil or msg.header.signature == frame:sub(-13))
+  assert(msg.header.incompat_flags == frame:byte(3))
+  assert(msg.header.checksum == string.unpack('<I2', frame, signed and -15 or -2))
   -- bad flags, a bad checksum, a bad payload, bad lengths and an unknown message are rejected
   local function flip(i, x) return frame:sub(1, i - 1) .. string.char(frame:byte(i) ~ x) .. frame:sub(i + 1) end
   assert(mav.decode_frame(flip(#frame - (signed and 13 or 0), 1), msg_map) == nil)
@@ -73,21 +73,25 @@ def test_lua_decode_frame_truncated_and_v1(tmp_path):
     # zero bytes of the tune are trimmed
     tune = frame(0, (struct.pack('<BB30s', 7, 250, b'abc') + bytes(200)).rstrip(b'\0'), msgid=258, extra=187,
                  seq=0x5A, compat=0x21, compid=0x33)
+    current = frame(0, struct.pack('<H', 3), msgid=42, extra=28, seq=0x5A)
     lua_run("package.path = %r .. '/?.lua;' .. package.path\n" % str(modules) + """
 local mav = require('mavlink_msgs')
 local msg_map = {[76] = 'COMMAND_LONG', [258] = 'PLAY_TUNE'}
 local msg = assert(mav.decode_frame(%s, msg_map))
-assert(msg.payload_length == 32)
+assert(msg.header.payload_length == 32)
 assert(msg.command == 300 and msg.confirmation == 0 and msg.target_component == 250)
 msg = assert(mav.decode_frame(%s, msg_map))
-assert(msg.protocol_version == 1 and msg.command == 300 and msg.confirmation == 1 and msg.sysid == 42)
-assert(msg.seq == 0x5A and msg.compid == 0x33 and msg.msgid == 76)
+assert(msg.header.protocol_version == 1 and msg.command == 300 and msg.confirmation == 1 and msg.header.sysid == 42)
+assert(msg.header.seq == 0x5A and msg.header.compid == 0x33 and msg.header.msgid == 76)
 -- the header fields of a MAVLink 2 frame with a message ID above 255
 msg = assert(mav.decode_frame(%s, msg_map))
-assert(msg.msgid == 258 and msg.seq == 0x5A and msg.compat_flags == 0x21 and msg.incompat_flags == 0)
-assert(msg.sysid == 42 and msg.compid == 0x33 and msg.payload_length == 5)
+assert(msg.header.msgid == 258 and msg.header.seq == 0x5A and msg.header.compat_flags == 0x21 and msg.header.incompat_flags == 0)
+assert(msg.header.sysid == 42 and msg.header.compid == 0x33 and msg.header.payload_length == 5)
 assert(msg.target_system == 7 and msg.target_component == 250 and msg.tune == 'abc')
+-- a payload field named like a header field does not replace it: MISSION_CURRENT has a seq field
+msg = assert(mav.decode_frame(%s, {[42] = 'MISSION_CURRENT'}))
+assert(msg.seq == 3 and msg.header.seq == 0x5A and msg.header.msgid == 42)
 -- a MAVLink 1 frame with an extra byte is rejected
 assert(mav.decode_frame(%s, msg_map) == nil)
 print('decode_frame truncated ok')
-""" % (lua_string(packet), lua_string(v1), lua_string(tune), lua_string(v1 + b'\0')))
+""" % (lua_string(packet), lua_string(v1), lua_string(tune), lua_string(current), lua_string(v1 + b'\0')))
