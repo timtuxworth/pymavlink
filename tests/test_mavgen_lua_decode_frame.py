@@ -132,3 +132,22 @@ local id, payload = mav.encode('COMMAND_LONG', {param1 = 1, param2 = 2, param3 =
 assert(id == 76 and #payload == 33)
 print('decode_frame only ok')
 """ % lua_string(command))
+
+
+def test_lua_rejects_a_field_named_header(tmp_path):
+    xml = tmp_path / 'custom.xml'
+    xml.write_text('''<?xml version="1.0"?>
+<mavlink>
+  <messages>
+    <message id="60000" name="HEADER_FIELD">
+      <description>A message with a field that decode_frame() uses for the frame header</description>
+      <field type="uint8_t" name="header">A field named like the frame header</field>
+    </message>
+  </messages>
+</mavlink>
+''')
+    result = subprocess.run([sys.executable, str(ROOT / 'tools/mavgen.py'), '--lang=Lua', '--wire-protocol=2.0',
+                             '--no-validate', '--output', str(tmp_path / 'modules'), str(xml)],
+                            capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=str(ROOT.parent)))
+    assert result.returncode != 0
+    assert 'HEADER_FIELD has a field named header' in result.stderr

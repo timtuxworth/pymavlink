@@ -193,8 +193,9 @@ Notes on the result:
   `compat_flags`, `seq`, `sysid`, `compid`, `msgid`, `target_sysid`, `signature` and
   `checksum`) are in the `header` sub table, so a payload field with the same name
   (`seq` in PING, MISSION_CURRENT and MISSION_ITEM_INT, `payload_length` in TUNNEL) does
-  not replace one. `decode()` returns the header fields at the top level and does replace
-  them.
+  not replace one. A message field named `header` would replace the table, so the Lua
+  generator rejects it. `decode()` returns the header fields at the top level and does
+  replace them.
 - A message module named in `msg_map` that is not installed raises an error from
   `require()`, it does not return nil.
 - A 32 bit target system from the header is returned as `header.target_sysid`. The payload

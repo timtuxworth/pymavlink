@@ -15,6 +15,12 @@ def generate(basename, xml, decode_frame_only=False):
         enums.extend(x.enum)
         filelist.append(os.path.basename(x.filename))
 
+    # decode_frame() returns the frame header fields in msg.header, a payload field with that name would replace them
+    for m in msgs:
+        for field in m.fields:
+            if field.name == 'header':
+                raise ValueError("Lua: message %s has a field named header, which decode_frame() uses for the frame header" % m.name)
+
     unpack_types = {
         'float'    : 'f',
         'double'   : 'd',
@@ -261,7 +267,7 @@ end
 ---through, not verified.
 ---The frame header fields (protocol_version, payload_length, incompat_flags, compat_flags, seq, sysid, compid, msgid,
 ---target_sysid, signature and checksum) are returned in the header sub table, so a payload field of the same name, such as
----seq in MISSION_CURRENT, does not replace one.
+---seq in MISSION_CURRENT, does not replace one. The generator rejects a message field named header.
 ---A message module named in msg_map which is not installed raises an error from require().
 ---A 32 bit target system from the header is returned as header.target_sysid, the payload target_system keeps the byte on the
 ---wire (255 for a target above 255), so route on header.target_sysid when it is present.
