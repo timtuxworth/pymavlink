@@ -5,7 +5,7 @@ parse a MAVLink protocol XML file and generate a Ardupilot LUA mavlink module
 
 import os
 
-def generate(basename, xml):
+def generate(basename, xml, decode_frame_only=False):
     '''generate complete python implemenation'''
     msgs = []
     enums = []
@@ -68,7 +68,7 @@ def generate(basename, xml):
         mavlink_msg_file.write("             }\n")
         mavlink_msg_file.write("return %s\n" % m.name)
         mavlink_msg_file.close()
-    outf.write(
+    text = (
 """-- Auto generated MAVLink parsing script
 local mavlink_msgs = {{}}
 
@@ -392,5 +392,13 @@ end
 
 return mavlink_msgs
 """.format(module_root_rel=module_root_rel))
+    if decode_frame_only:
+        # leave out what is only used with the mavlink_message_t structure from receive_chan(): sysid32_layout(),
+        # decode_header() and decode(). The message files are still needed by decode_frame() and encode()
+        for first, after in (("---True when this firmware passes messages", "-- generate the x25crc for a given buffer"),
+                             ("-- Note that this does not parse the serial data",
+                              "---Decode a message from its MAVLink wire frame")):
+            text = text[:text.index(first)] + text[text.index(after):]
+    outf.write(text)
     outf.close()
     print("Generated %s OK" % basename)

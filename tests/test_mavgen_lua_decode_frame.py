@@ -1,7 +1,10 @@
 """Run the generated Lua mavlink_msgs.decode_frame() on MAVLink wire frames."""
+import os
 import struct
+import subprocess
+import sys
 
-from tests.test_sysid32_generators import command_frames, frame, generate, lua_run
+from tests.test_sysid32_generators import ROOT, XML, command_frames, frame, generate, lua_run
 
 
 def lua_string(data):
@@ -95,3 +98,37 @@ assert(msg.seq == 3 and msg.header.seq == 0x5A and msg.header.msgid == 42)
 assert(mav.decode_frame(%s, msg_map) == nil)
 print('decode_frame truncated ok')
 """ % (lua_string(packet), lua_string(v1), lua_string(tune), lua_string(current), lua_string(v1 + b'\0')))
+
+
+def mavgen_cli(output, *options):
+    # in its own process because mavgen keeps the parsed XML between calls
+    result = subprocess.run([sys.executable, str(ROOT / 'tools/mavgen.py'), '--lang=Lua', '--no-validate', *options,
+                             '--output', str(output), str(XML)],
+                            capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=str(ROOT.parent)))
+    assert result.returncode == 0, result.stdout + result.stderr
+    return output
+
+
+def test_lua_decode_frame_only_option(tmp_path):
+    full = mavgen_cli(tmp_path / 'full' / 'modules')
+    only = mavgen_cli(tmp_path / 'only' / 'modules', '--lua-decode-frame-only')
+    # the message files are the same, mavlink_msgs.lua leaves out what is for the mavlink_message_t structure
+    assert sorted(p.name for p in only.iterdir()) == sorted(p.name for p in full.iterdir())
+    for message in full.glob('mavlink_msg_*.lua'):
+        assert (only / message.name).read_text() == message.read_text()
+    module = (only / 'mavlink_msgs.lua').read_text()
+    for name in ('decode_frame', 'encode', 'get_msgid', 'generateCRC'):
+        assert 'function mavlink_msgs.%s(' % name in module
+    for name in ('decode', 'decode_header', 'sysid32_layout'):
+        assert 'function mavlink_msgs.%s(' % name not in module
+    command = next(command_frames())
+    lua_run("package.path = %r .. '/?.lua;' .. package.path\n" % str(only) + """
+local mav = require('mavlink_msgs')
+local msg = assert(mav.decode_frame(%s, {[76] = 'COMMAND_LONG'}))
+assert(msg.header.sysid == 42 and msg.command == 300)
+assert(mav.decode == nil and mav.decode_header == nil)
+local id, payload = mav.encode('COMMAND_LONG', {param1 = 1, param2 = 2, param3 = 3, param4 = 4, param5 = 5,
+    param6 = 6, param7 = 7, command = 300, target_system = 7, target_component = 250, confirmation = 1})
+assert(id == 76 and #payload == 33)
+print('decode_frame only ok')
+""" % lua_string(command))
