@@ -101,8 +101,8 @@ end
 
 ---Return a object containing everything that is not the payload
 ---@param message any -- encoded message
----@return table
----@return integer -- offset of the payload in the message
+---@return table|nil -- nil if the incompat flags are not supported
+---@return integer|nil -- offset of the payload in the message
 function mavlink_msgs.decode_header(message, wide_sysid)
   -- build up a map of the result
   local result = {{}}
@@ -194,7 +194,7 @@ end
 ---@return table|nil -- a table representing the contents of the message, or nill if decode failed
 function mavlink_msgs.decode(message, msg_map, wide_sysid)
   local result, payload_ofs = mavlink_msgs.decode_header(message, wide_sysid)
-  if not result then return nil end
+  if not result or not payload_ofs then return nil end
   local message_map = require("{module_root_rel}mavlink_msg_" .. msg_map[result.msgid])
   if not message_map then
     -- we don't know how to decode this message, bail on it
