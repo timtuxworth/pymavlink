@@ -96,10 +96,13 @@ assert(msg.target_system == 7 and msg.target_component == 250 and msg.tune == 'a
 -- a payload field named like a header field does not replace it: MISSION_CURRENT has a seq field
 msg = assert(mav.decode_frame(%s, {[42] = 'MISSION_CURRENT'}))
 assert(msg.seq == 3 and msg.header.seq == 0x5A and msg.header.msgid == 42)
+-- a msg_map entry for a different message with the same crc extra (28) is rejected
+assert(mav.decode_frame(%s, {[42] = 'MISSION_SET_CURRENT'}) == nil)
 -- a MAVLink 1 frame with an extra byte is rejected
 assert(mav.decode_frame(%s, msg_map) == nil)
 print('decode_frame truncated ok')
-""" % (lua_string(packet), lua_string(v1), lua_string(tune), lua_string(current), lua_string(v1 + b'\0')))
+""" % (lua_string(packet), lua_string(v1), lua_string(tune), lua_string(current), lua_string(current),
+   lua_string(v1 + b'\0')))
 
 
 def mavgen_cli(output, *options):

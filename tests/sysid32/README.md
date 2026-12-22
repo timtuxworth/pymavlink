@@ -183,7 +183,7 @@ trailing zero bytes dropped by MAVLink 2. A message module without a `crc_extra`
 rejected (nil), since its frame cannot be checked.
 
 Add `--wire-protocol=2.0` to the `mavgen.py` command, the default of 1.0 leaves out the MAVLink 2
-extension fields and the message IDs above 255. `mavgen.py --lang=Lua --lua-decode-frame-only` leaves `decode()`, `decode_header()` and
+extension fields and the message IDs above 255. The `--output` directory must be, or be inside, a directory named `modules`, otherwise the generator prints an error and leaves an empty `mavlink_msgs.lua`. `mavgen.py --lang=Lua --lua-decode-frame-only` leaves `decode()`, `decode_header()` and
 `sysid32_layout()` out of `mavlink_msgs.lua`, for scripts that use `receive_message()` and
 `decode_frame` and no longer need the C structure from `receive_chan()`. The message files are
 the same, and `get_msgid()`, `generateCRC()` and `encode()` remain.
