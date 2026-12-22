@@ -286,6 +286,8 @@ function mavlink_msgs.decode_frame(frame, msg_map)
     header.protocol_version = 1
     header_len = 6
     header.payload_length, header.seq, header.sysid, header.compid, header.msgid = string.unpack("<BBBBB", frame, 2)
+    -- MAVLink 1 has no flags
+    header.incompat_flags, header.compat_flags = 0, 0
     if #frame ~= header_len + header.payload_length + 2 then return nil end
   elseif magic == 0xFD then
     if #frame < 12 then return nil end

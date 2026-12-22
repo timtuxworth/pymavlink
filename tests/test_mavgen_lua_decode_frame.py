@@ -86,6 +86,8 @@ assert(msg.command == 300 and msg.confirmation == 0 and msg.target_component == 
 msg = assert(mav.decode_frame(%s, msg_map))
 assert(msg.header.protocol_version == 1 and msg.command == 300 and msg.confirmation == 1 and msg.header.sysid == 42)
 assert(msg.header.seq == 0x5A and msg.header.compid == 0x33 and msg.header.msgid == 76)
+-- a MAVLink 1 frame has no flags, they read as zero
+assert(msg.header.incompat_flags == 0 and msg.header.compat_flags == 0 and msg.header.incompat_flags & 1 == 0)
 -- the header fields of a MAVLink 2 frame with a message ID above 255
 msg = assert(mav.decode_frame(%s, msg_map))
 assert(msg.header.msgid == 258 and msg.header.seq == 0x5A and msg.header.compat_flags == 0x21 and msg.header.incompat_flags == 0)
@@ -101,7 +103,7 @@ print('decode_frame truncated ok')
 
 
 def mavgen_cli(output, *options):
-    # in its own process because mavgen keeps the parsed XML between calls
+    # the command line tool, so that the option is tested as it is used
     result = subprocess.run([sys.executable, str(ROOT / 'tools/mavgen.py'), '--lang=Lua', '--no-validate', *options,
                              '--output', str(output), str(XML)],
                             capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=str(ROOT.parent)))
