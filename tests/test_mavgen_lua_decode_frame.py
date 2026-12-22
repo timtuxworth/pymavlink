@@ -153,3 +153,22 @@ def test_lua_rejects_a_field_named_header(tmp_path):
                             capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=str(ROOT.parent)))
     assert result.returncode != 0
     assert 'HEADER_FIELD has a field named header' in result.stderr
+
+
+def test_lua_decode_frame_rejects_an_old_module_with_a_header_field(tmp_path):
+    modules = generate(tmp_path / 'modules', 'Lua')
+    # a message module from before the generator rejected a field named header
+    (modules / 'mavlink_msg_HEADER_FIELD.lua').write_text('''local HEADER_FIELD = {}
+HEADER_FIELD.id = 12345
+HEADER_FIELD.crc_extra = 77
+HEADER_FIELD.fields = {
+             { "header", "<B" },
+             }
+return HEADER_FIELD
+''')
+    packet = frame(0, bytes([5]), msgid=12345, extra=77)
+    lua_run("package.path = %r .. '/?.lua;' .. package.path\n" % str(modules) + """
+local mav = require('mavlink_msgs')
+assert(mav.decode_frame(%s, {[12345] = 'HEADER_FIELD'}) == nil)
+print('decode_frame header field ok')
+""" % lua_string(packet))

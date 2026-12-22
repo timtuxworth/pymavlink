@@ -182,7 +182,8 @@ argument. It handles the 32 bit system and target headers and the signature bloc
 trailing zero bytes dropped by MAVLink 2. A message module without a `crc_extra` is
 rejected (nil), since its frame cannot be checked.
 
-`mavgen.py --lang=Lua --lua-decode-frame-only` leaves `decode()`, `decode_header()` and
+Add `--wire-protocol=2.0` to the `mavgen.py` command, the default of 1.0 leaves out the MAVLink 2
+extension fields and the message IDs above 255. `mavgen.py --lang=Lua --lua-decode-frame-only` leaves `decode()`, `decode_header()` and
 `sysid32_layout()` out of `mavlink_msgs.lua`, for scripts that use `receive_message()` and
 `decode_frame` and no longer need the C structure from `receive_chan()`. The message files are
 the same, and `get_msgid()`, `generateCRC()` and `encode()` remain.

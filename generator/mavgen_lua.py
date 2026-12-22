@@ -364,6 +364,10 @@ function mavlink_msgs.decode_frame(frame, msg_map)
   local payload = string.sub(frame, header_len + 1, payload_end)
   local result = {{header = header}}
   unpack_fields(message_map, payload .. string.rep("\\0", 255 - #payload), 1, result)
+  if result.header ~= header then
+    -- a message module generated before the generator rejected a field named header
+    return nil
+  end
 
   return result
 end
