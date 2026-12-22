@@ -200,7 +200,9 @@ end
 ---@return table|nil -- a table representing the contents of the message, or nill if decode failed
 function mavlink_msgs.decode(message, msg_map, wide_sysid)
   local result, payload_ofs = mavlink_msgs.decode_header(message, wide_sysid)
-  if not result or not payload_ofs then return nil end
+  if not result or not payload_ofs then
+    return nil
+  end
   local message_map = require("{module_root_rel}mavlink_msg_" .. msg_map[result.msgid])
   if not message_map then
     -- we don't know how to decode this message, bail on it
@@ -282,25 +284,41 @@ function mavlink_msgs.decode_frame(frame, msg_map)
   local header_len
   local sig_len = 0
   if magic == 0xFE then
-    if #frame < 8 then return nil end
+    if #frame < 8 then
+      return nil
+    end
     header.protocol_version = 1
     header_len = 6
     header.payload_length, header.seq, header.sysid, header.compid, header.msgid = string.unpack("<BBBBB", frame, 2)
     -- MAVLink 1 has no flags
     header.incompat_flags, header.compat_flags = 0, 0
-    if #frame ~= header_len + header.payload_length + 2 then return nil end
+    if #frame ~= header_len + header.payload_length + 2 then
+      return nil
+    end
   elseif magic == 0xFD then
-    if #frame < 12 then return nil end
+    if #frame < 12 then
+      return nil
+    end
     header.protocol_version = 2
     header.payload_length, header.incompat_flags, header.compat_flags, header.seq = string.unpack("<BBBB", frame, 2)
     local flags = header.incompat_flags
-    if (flags & 0xF8) ~= 0 then return nil end
+    if (flags & 0xF8) ~= 0 then
+      return nil
+    end
     -- the system ID is 1 byte unless MAVLINK_IFLAG_SYSID32 is set, with MAVLINK_IFLAG_TARGET32 a 4 byte target follows
     header_len = 10
-    if (flags & 0x02) ~= 0 then header_len = header_len + 3 end
-    if (flags & 0x04) ~= 0 then header_len = header_len + 4 end
-    if (flags & 0x01) ~= 0 then sig_len = 13 end
-    if #frame ~= header_len + header.payload_length + 2 + sig_len then return nil end
+    if (flags & 0x02) ~= 0 then
+      header_len = header_len + 3
+    end
+    if (flags & 0x04) ~= 0 then
+      header_len = header_len + 4
+    end
+    if (flags & 0x01) ~= 0 then
+      sig_len = 13
+    end
+    if #frame ~= header_len + header.payload_length + 2 + sig_len then
+      return nil
+    end
     local pos = 6
     if (flags & 0x02) ~= 0 then
       header.sysid, pos = string.unpack("<I4", frame, pos)
@@ -319,7 +337,9 @@ function mavlink_msgs.decode_frame(frame, msg_map)
   end
 
   local name = msg_map[header.msgid]
-  if not name then return nil end
+  if not name then
+    return nil
+  end
   local message_map = require("{module_root_rel}mavlink_msg_" .. name)
   if not message_map then
     -- we don't know how to decode this message, bail on it
